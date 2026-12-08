@@ -2,7 +2,7 @@
   "name": "dsh-elder-care",
   "version": "0.1.0",
   "private": true,
-  "description": "老年健康服务系统原型：基于 DeepSeek Harness 的照护组合包（主智能体 + 三个子智能体 + 两个工具）",
+  "description": "养老照护组合包：主智能体、三个子智能体、医学检索与可追溯上下文记忆",
   "type": "module",
   "exports": {
     ".": "./src/ui-host.ts",
@@ -10,6 +10,9 @@
     "./evidence": "./src/evidence.ts",
     "./patient-profile": "./src/patient-profile.ts",
     "./present-answer": "./src/present-answer.ts",
+    "./memory": "./src/memory-hooks.ts",
+    "./memory-dpm": "./src/memory-dpm.ts",
+    "./memory-tools": "./src/memory-tools.ts",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./package.json": "./package.json"
   },
@@ -26,6 +29,12 @@
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "*",
-    "@deepseek-ai/dsh-tools": "*"
+    "@deepseek-ai/dsh-tools": "*",
+    "@deepseek-ai/dsh-llm": "*",
+    "@deepseek-ai/dsh-typert-protocol": "*",
+    "@deepseek-ai/dsh-typert-registry": "*",
+    "@deepseek-ai/dsh-session-query": "*",
+    "@deepseek-ai/dsh-agent-preset-registry": "*",
+    "zod": "^4.4.3"
   }
 }
