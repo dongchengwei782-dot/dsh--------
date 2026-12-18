@@ -70,4 +70,4 @@
   name: "@deepseek-ai/dsh-agent-default-model"
   config:
     provider: dashscope
-    model: deepseek-v4.1-flash
+    model: qwen4-max

@@ -6,11 +6,13 @@
       "bundles": [
         "@deepseek-ai/dsh-base",
         "@deepseek-ai/dsh-web-app",
-        "dsh-elder-care"
+        "dsh-elder-care",
+        "dsh-qghy-care"
       ]
     }
   },
   "dependencies": {
-    "dsh-elder-care": "link:../../../elder-care"
+    "dsh-elder-care": "link:../../../elder-care",
+    "dsh-qghy-care": "link:../../../qghy-care"
   }
 }

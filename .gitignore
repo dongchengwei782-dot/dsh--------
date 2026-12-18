@@ -22,6 +22,7 @@ start.log
 
 # 患者上下文记忆数据库及 SQLite 辅助文件（私有数据）
 .dsh-home/care-memory*.sqlite*
+.dsh-home/qghy-care*.sqlite*
 .dsh-home/care-memory-test-*
 .playwright-mcp/
 
@@ -31,3 +32,5 @@ start.log
 /tmp/
 /scripts/eval-dpm-dialogue.ts
 /scripts/fetch-papers*.mjs
+/.licenses/citation_checker_LICENSE.txt
+/.licenses/paper_finder_LICENSE.txt

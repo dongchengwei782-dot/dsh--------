@@ -1,9 +1,25 @@
 # 老年健康服务系统原型（基于 DeepSeek Harness）
 
-电脑端照护原型：今日照护、老人档案、用药管理、照护记录、照护日历和咨询对话，跑在开源的 DeepSeek Harness（下称 dsh）上。咨询由照护主智能体按需调用三个子智能体（知识检索、用药核查、照护计划）。
+本项目基于 DeepSeek Harness（dsh），一次启动即可使用两个工作台。
 
-- 自己写的代码都在 `elder-care/` 这一个组合包里，没有改动 dsh 本身。
-- dsh 程序、配置、密钥、会话记录、工作区全部放在项目文件夹内，不需要全局安装，也不读写用户目录。整个文件夹可以拷到别的机器部署。
+| 从新会话首页或左侧栏进入 | 主要功能 | 本地数据库 |
+| --- | --- | --- |
+| 养老照护助手 | 今日照护、用药登记、照护记录、照护日历、档案与咨询 | `.dsh-home/care-memory.sqlite` |
+| 智慧康养 | 陪伴对话、症状时间线与热力图、情绪趋势、个人话题、定时提醒、近 7 天周报 | `.dsh-home/qghy-care.sqlite` |
+
+两个工作台分别管理档案和会话。首次打开“智慧康养”时，请先创建老人档案。提醒按北京时间调度，运行服务并打开工作台后可查看到期提醒，点击“知道了”确认。
+
+## 快速启动
+
+安装 Node.js 24.9 或更高版本，在项目根目录依次运行以下命令。Windows 用户也可以直接双击 `start-elder-care.bat`。
+
+```sh
+npm ci
+node scripts/dsh.mjs plugin --profile web install
+npm start
+```
+
+如果已有旧版项目，更新后请重新执行第二条命令以链接两个工作台。日常启动只需 `npm start`。未配置模型密钥时，可以关闭“开始使用”窗口，直接使用档案和记录等功能。使用 AI 对话前，请在“设置 → 模型”中配置自己的密钥并选择可用模型。
 
 ## 目录
 
@@ -35,9 +51,15 @@ dsh（养老照护医疗）/
 │       ├── evidence/*.md       医学资料（3 份演示摘要，正式使用前要换成审核过的原文）
 │       └── patients/elder-a.json  虚构的老人 A 档案
 │
+├── qghy-care/                  智慧康养组合包
+│   ├── cordis.patch.yml        陪伴助手与健康随访子智能体
+│   ├── src/                    档案、症状、情绪、话题、提醒、回忆和周报
+│   ├── tests/                  智慧康养功能测试
+│   └── ui/client.js            智慧康养工作台
+│
 └── .dsh-home/                  dsh 数据目录（通过环境变量 DSH_HOME 指定）
     ├── profiles/web/           "web" 这套运行配置
-    │   ├── package.json        装了哪些组合包；用相对路径 link:../../../elder-care 链接照护包
+    │   ├── package.json        用相对路径链接 elder-care 和 qghy-care
     │   ├── cordis.patch.yml    本机配置：默认工作区位置；网页"设置"里改的偏好也写在这里
     │   ├── cordis.yml、pnpm-*.yaml  dsh / pnpm 自动维护，不用动
     │   └── node_modules/、.plugin-manager/  自动生成
@@ -52,11 +74,12 @@ dsh（养老照护医疗）/
 
 标 🔒 的是本机私有内容，不要提交、拷给别人或随部署带走。
 
-项目里有两个 `cordis.patch.yml`，分工不同：
+项目中的三份 `cordis.patch.yml` 分别控制以下配置。
 
 | 文件 | 管什么 | 跟谁走 |
 | --- | --- | --- |
 | `elder-care/cordis.patch.yml` | 系统本身：智能体、提示词、模型提供方 | 跟着项目走，所有部署一致 |
+| `qghy-care/cordis.patch.yml` | 智慧康养服务、陪伴对话、健康随访和工作台 | 随智慧康养组合包加载 |
 | `.dsh-home/profiles/web/cordis.patch.yml` | 这一份部署：工作区位置、界面主题等偏好 | 本机层，排在照护包之后叠加 |
 
 ## 系统架构
@@ -82,6 +105,10 @@ dsh 宿主进程（Node.js + Cordis 插件框架）
   │    │    └─ present_care_answer（src/present-answer.ts）───▶ 结构化答复，交给界面渲染
   │    │
   │    └─ 界面插件 care-ui（ui/client.js）：只在照护会话里生效
+  │
+  ├─ 智慧康养组合包 qghy-care
+  │    ├─ qghy-companion 陪伴助手与 qghy-health 健康随访助手
+  │    └─ 智慧康养工作台 ──▶ qghyCare 服务 ──▶ qghy-care.sqlite
   │
   └─ dsh 自带插件
        ├─ 网页服务、子智能体调度、会话存储、密钥管理
@@ -179,15 +206,15 @@ dsh 宿主进程（Node.js + Cordis 插件框架）
    浏览器会自动打开照护应用。如果浏览器没有打开，复制启动窗口里带 token 的本地地址。关闭启动窗口即可停止服务。
 2. **填模型密钥**（只需一次，二选一；两处都填了以网页里保存的为准）：
    - **网页里填**：设置 → 模型，在对应提供方里填 API 密钥并保存，存进 `.dsh-home\.credentials.yaml`。
-   - **文件里填**：打开 `.dsh-home\.env`，把对应行开头的 `# ` 删掉，在等号后粘贴密钥，然后重启服务。
+   - 如果通过文件配置，首次使用时将 `.dsh-home/.env.example` 复制为 `.dsh-home/.env`，取消对应行的注释并填写密钥，然后重启服务。
 3. **进入照护助手**：打开后是普通的 DeepSeek 聊天窗口。新建会话，点输入框上方的"养老照护助手"
    （或在智能体下拉里选"照护主智能体"），界面就切换成照护模式。想回到普通对话，点首屏的"返回普通对话"。
    没填任何密钥也能打开界面看，弹出的"开始使用"点 × 关掉即可，只是选不到模型、发不了消息。
 
-其他 dsh 命令都通过 `node scripts/dsh.mjs` 运行，例如确认配置层生效（应能看到 `care-lead` 等四个 preset）：
+用以下命令检查两个工作台是否都已加载，输出应包含 `care-lead` 和 `qghy-companion`。
 
 ```powershell
-node scripts/dsh.mjs --profile web --dump-config | Select-String "care-"
+node scripts/dsh.mjs --profile web --dump-config | Select-String "care-lead|qghy-companion"
 ```
 
 如果机器上另外全局装了 dsh，不要用全局的 `dsh` 命令：它读写的是用户目录下的 `~/.dsh`，看不到这里的配置。
@@ -202,12 +229,11 @@ node scripts/dsh.mjs --profile web --dump-config | Select-String "care-"
 | Kimi | `moonshotai-cn` | `MOONSHOT_API_KEY` | pi-ai 内置目录（kimi-k3 等） | 已注册，未实测 |
 | 小米 MiMo | `xiaomi` | `XIAOMI_API_KEY` | pi-ai 内置目录（mimo-v2.6-pro 等） | 已注册，未实测 |
 | 智谱 GLM | `zai-coding-cn` | `ZHIPU_API_KEY` | pi-ai 内置目录（glm-5.3 等） | 已注册，未实测 |
-| 通义千问 | `dashscope` | `DASHSCOPE_API_KEY` | qwen-max / qwen-plus / qwen-flash | 已注册，未实测 |
+| 通义千问 | `dashscope` | `DASHSCOPE_API_KEY` | qwen4-max / deepseek-v4.1-flash / qwen-flash | Web 配置已注册，未实测 |
 
 - 模型选择器里只显示已填密钥的提供方。
 - 智谱借用了 pi-ai 内置目录的模型信息，但地址改成了普通按量付费接口（内置目录默认指向 GLM Coding 套餐地址）。
-- 通义千问是手写的路线，走阿里云百炼按量付费接口；模型名用的是始终指向最新版的别名。
-- 这两家如果报"模型不存在"，多半是模型名和平台当前名称对不上，改 `elder-care/cordis.patch.yml` 里对应的 `models`。
+- Web 配置默认选择 `dashscope` 下的 `qwen4-max`。模型可用性取决于账号权限。需要调整时，可在网页中切换模型，或检查 `.dsh-home/profiles/web/cordis.patch.yml` 中的模型列表和默认项。
 - 换模型后子智能体委派是否正常，取决于该模型的工具调用能力，需要实测。
 - 再加一家：照着 `elder-care/cordis.patch.yml` 里 `llm-pi-ai` 那段写，或在 设置 → 模型 →"添加模型提供商"里加。
 
@@ -281,7 +307,7 @@ node scripts/dsh.mjs --profile web --dump-config | Select-String "care-"
 
 1. 拷贝项目文件夹，或用 git 提交后在新机器上拉取。`.gitignore` 排除的内容都不要带过去：
    - `node_modules/`：体积大，新机器上重新装；
-   - 🔒 密钥和对话记录；
+   - 🔒 密钥、对话记录、两个工作台的 SQLite 数据库及其备份和辅助文件；
    - `.dsh-home\storages\` 和 `.dsh-home\deepseek-harness\`：工作区注册表记的是本机绝对路径，不带过去时新机器会在 `.dsh-home\deepseek-harness\default-workspace` 自动新建默认工作区。
 2. 新机器装好 Node.js 24.9+，双击 `start-elder-care.bat`。它在缺少依赖时会自动依次执行
    `npm install` 和 `node scripts/dsh.mjs plugin --profile web install`，然后启动；也可以手动运行这三条（最后一条是 `npm start`）。
@@ -340,10 +366,11 @@ node scripts/dsh.mjs plugin --profile web remove dsh-elder-care
 
 使用方式：重新运行 `npm start`，进入养老照护助手。告诉助手新的情况后，在“老人档案”核对待确认报告；新建照护会话后仍可检索。候选提交可能改变数据库版本，智能体应重新读取档案并把最新版本写入 `present_care_answer.memory_revision`。
 
-运行自动检查：
+运行两个工作台的功能测试可使用 `npm run test:all`。也可以分别运行以下命令。
 
 ```powershell
 npm test
+npm run test:qghy
 ```
 
 数据库及 `-wal`、`-shm` 文件属于患者私有数据，已加入 `.gitignore`。备份时应先停止服务，再备份数据库；不要提交或随公开部署分发。当前支持本机所有者管理多份老人档案，尚未提供机构多用户权限、医学身份核验、自动语义冲突判定或向量召回。记录未注明有效期时不代表症状近期仍然发生，应结合原话时间追问核实。

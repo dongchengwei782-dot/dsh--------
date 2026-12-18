@@ -9,7 +9,9 @@
   "scripts": {
     "start": "node scripts/dsh.mjs web",
     "dsh": "node scripts/dsh.mjs",
-    "test": "node --test elder-care/tests/*.test.ts"
+    "test": "node --test elder-care/tests/*.test.ts",
+    "test:qghy": "node --test qghy-care/tests/*.test.ts",
+    "test:all": "node --test elder-care/tests/*.test.ts qghy-care/tests/*.test.ts"
   },
   "dependencies": {
     "@deepseek-ai/dsh": "0.2.2-rc.1",

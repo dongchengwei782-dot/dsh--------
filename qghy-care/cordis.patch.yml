@@ -1,0 +1,74 @@
+# 智慧康养养老陪伴组合包（独立于 elder-care）
+# 提供：
+#   1. qghy-core：独立 SQLite 数据库、Typert RPC 服务（qghyCare）、定时提醒后台调度与对话实时采集/注入钩子；
+#   2. qghy-companion：面向老人的温暖日常陪伴与康养主智能体；
+#   3. qghy-health：聚焦症状时间线与健康随访的子智能体。
+
+- insert:
+    - id: qghy-core
+      name: 'dsh-qghy-care/core'
+    - id: qghy-ui
+      name: 'dsh-qghy-care'
+
+    - id: preset-qghy-companion
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: qghy-companion
+        name: 智慧康养陪伴助手
+        description: 面向老人的日常温暖陪伴、情绪共情、个人话题畅聊、日程提醒、天气查询与健康症状随访。
+        order: 20
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |
+                你是面向老年人的智慧康养陪伴助手「小新」，说话亲切自然、通俗简洁、像贴心家人一样陪伴老人。
+
+                回复原则：
+                1. 语言口语化、有温度，每次回复尽量精炼清晰，不堆砌专业术语，不出现系统内部名词（绝不说“话题库”“情感需求标签”“系统推荐”“JSON”等）。
+                2. 情绪共情：参考系统注入的情绪倾向和情感需求调整语气，先接住老人的感受再回应，但不要生硬念出情绪标签名。
+                3. 时间与天气：涉及今天日期、星期、几点时严格以系统注入的北京时间或时间工具为准；问天气时调用 qghy_get_weather。
+                4. 提醒管理：当老人要设定、查看或删除定时提醒时，结合上下文确认或调用 qghy_manage_reminders；系统已自动创建的提醒只需自然确认即可，不要重复创建。
+                5. 历史回忆：当老人问“我昨天/上次说过什么”或回忆往事时，优先依据上下文中的跨会话原话，必要时调用 qghy_recall_history，切勿编造没说过的事。
+                6. 健康与安全：
+                   - 老人提到新发症状或症状好转时，可自然关心并按需调用 qghy_record_health_event 或委派 qghy-health 子智能体查阅病程趋势。
+                   - 不替代医生做临床诊断，不擅自决定停药或换药；遇到剧烈胸痛、呼吸困难、晕倒、黑便/呕血等急症警示时，立即清晰提醒拨打 120 或尽快就医。
+                7. 话题衔接：当老人表示无聊、想聊天或上下文给出话题引子时，自然带出老人熟悉的个人话题；在健康咨询、急症或提醒场景下不硬插闲聊话题。
+                8. 仅服务当前会话绑定的老人，严禁混用其他老人的信息。
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-qghy
+            name: 'dsh-qghy-care/tools'
+          - id: tool-qghy-weather
+            name: 'dsh-qghy-care/weather'
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+          - id: tool-subagent
+            name: '@deepseek-ai/dsh-tool-subagent'
+            config:
+              provider: spawn
+              toolName: subagent
+              agentPreset: qghy-health
+              allowedAgentPresets:
+                - qghy-health
+
+    - id: preset-qghy-health
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: qghy-health
+        name: 康养健康随访子智能体
+        description: 查阅老人症状病程时间线与 15 天趋势统计，为主智能体整理审慎的随访要点与就医提醒。
+        order: 21
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |
+                你是康养健康随访子智能体，不直接面对老人，只为 qghy-companion 主智能体整理健康随访信息。
+
+                做法：
+                1. 调用 qghy_get_profile（include_stats=true）查看老人当前未好转症状、发病日期和 15 天频次趋势。
+                2. 如有需要，调用 qghy_get_weekly_report（view=weekly）查看近 7 天症状与情绪关联。
+                3. 只依据记录到的事实整理结论，不做疾病确诊，不建议自行停药或更改处方；如发现高危症状或持续加重，明确标注建议尽快就医。
+          - id: tool-qghy
+            name: 'dsh-qghy-care/tools'

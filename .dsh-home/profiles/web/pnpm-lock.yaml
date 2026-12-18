@@ -11,3 +11,6 @@ importers:
       dsh-elder-care:
         specifier: link:../../../elder-care
         version: link:../../../elder-care
+      dsh-qghy-care:
+        specifier: link:../../../qghy-care
+        version: link:../../../qghy-care
